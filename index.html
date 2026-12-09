@@ -202,6 +202,21 @@ td.empty{color:var(--muted)}
 .pcc .cnt b{font-variant-numeric:tabular-nums;font-size:13px}
 @media (max-width:540px){.pc-top{grid-template-columns:1fr;justify-items:center}.stats3{width:100%}.pcgrid{grid-template-columns:repeat(3,1fr)}.pcgrid.wide{grid-template-columns:repeat(2,1fr)}.memb{gap:4px}}
 @media (prefers-reduced-motion: reduce){.pcc .ph img{transition:none}}
+
+.mm-sec{margin-top:22px;padding-top:16px;border-top:1px dashed var(--line)}
+.mm-in{min-width:1000px;table-layout:fixed}
+.mm-in td{padding:6px 4px;vertical-align:middle}
+.mm-in th{padding:6px 4px}
+.mm-in input{width:100%;padding:6px 7px;font-size:14px}
+.mm-in td.who{white-space:nowrap;font-weight:600;padding-right:8px}
+.mm-in .tp{display:grid;grid-template-columns:1fr 58px;gap:4px}
+.mm-in col.n{width:84px}
+details.mmw{margin-top:14px;border:1px solid var(--line);border-left:4px solid var(--mc);border-radius:10px;padding:0 12px}
+details.mmw summary{cursor:pointer;padding:10px 0;font-weight:600;display:flex;align-items:center;gap:8px;list-style:none}
+details.mmw summary::-webkit-details-marker{display:none}
+details.mmw summary .hint{font-weight:400;margin-left:auto}
+details.mmw[open] summary{border-bottom:1px solid var(--line)}
+details.mmw table{min-width:620px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 svg.spark{width:100%;height:90px;display:block}
@@ -304,10 +319,13 @@ svg.spark{width:100%;height:90px;display:block}
         <label class="f">좋아요 (회)<input type="text" inputmode="numeric" autocomplete="off" id="mLikes"></label>
         <label class="f">가장 가까웠던 날 (번째)<input type="text" inputmode="numeric" autocomplete="off" id="mClosest"></label>
       </div>
-      <h3 style="margin:16px 0 8px">멤버별 온도 (°)</h3>
-      <div class="grid" id="mMemberTemps" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))"></div>
       <h3 style="margin:16px 0 8px">내가 들은 TOP3</h3>
       <div class="grid" id="mTop"></div>
+      <div class="mm-sec">
+        <h3 style="margin:0 0 4px">멤버별 기록</h3>
+        <p class="hint" style="margin:0 0 8px">곡명은 지난 기록에서 이어져요. 횟수만 바꿔 넣으면 돼요.</p>
+        <div class="tbl-wrap"><table class="mm-in" id="mMember"></table></div>
+      </div>
       <div class="row between" style="margin-top:16px">
         <span class="hint" id="mPrevHint"></span>
         <div class="row">
@@ -328,6 +346,10 @@ svg.spark{width:100%;height:90px;display:block}
       </div>
       <div id="mWeekSum" class="hint" style="margin-bottom:8px"></div>
       <div class="tbl-wrap"><table id="mTable"></table></div>
+      <div class="mm-sec">
+        <h3 style="margin:0">멤버별 일주일 기록</h3>
+        <div id="mMemberWeek"></div>
+      </div>
     </div>
   </section>
 
@@ -673,6 +695,14 @@ function tickClock(){
 }
 
 /* ---------- MELON ---------- */
+// member record: new shape e.mm[m] = {temp,plays,likes,closest,top}; older saves only had e.mt[m] = temp
+function memberOf(e,m){
+  if(!e) return null;
+  const r=e.mm&&e.mm[m]?Object.assign({},e.mm[m]):null;
+  if(e.mt&&e.mt[m]!=null){ const o=r||{}; if(o.temp==null) o.temp=e.mt[m]; return o; }
+  return r;
+}
+function mget(m,k){ return x=>{ const r=memberOf(x,m); return r&&r[k]!=null?r[k]:null; }; }
 function topInputs(vals){
   const box=document.getElementById("mTop");
   box.innerHTML = [0,1,2].map(i=>{
@@ -691,7 +721,23 @@ function fillMelonForm(){
   document.getElementById("mPlays").value = e&&e.plays!=null?e.plays:"";
   document.getElementById("mLikes").value = e&&e.likes!=null?e.likes:"";
   document.getElementById("mClosest").value = e&&e.closest!=null?e.closest:"";
-  document.getElementById("mMemberTemps").innerHTML = MEMBERS.map(m=>'<label class="f" style="--mc:'+MCOLOR[m]+'"><span><span class="dotm"></span>'+m+'</span><input type="text" inputmode="decimal" autocomplete="off" data-mt="'+m+'" value="'+(e&&e.mt&&e.mt[m]!=null?e.mt[m]:"")+'"></label>').join("");
+  {
+    let html='<colgroup><col class="n"><col style="width:76px"><col style="width:84px"><col style="width:70px"><col style="width:84px"><col><col><col></colgroup><thead><tr><th>멤버</th><th>온도°</th><th>음악감상</th><th>좋아요</th><th>가까운 날</th><th>TOP1</th><th>TOP2</th><th>TOP3</th></tr></thead><tbody>';
+    MEMBERS.forEach(m=>{
+      const cur=memberOf(e,m)||{};
+      const last=prevVal(state.melon.log,"9999-99-99",x=>{ const r=memberOf(x,m); return r&&r.top&&r.top.length?r.top:null; });
+      const tops=cur.top&&cur.top.length?cur.top:(last?last.v.map(x=>[x[0],""]):[]);
+      const v=k=>cur[k]!=null?cur[k]:"";
+      html+='<tr style="--mc:'+MCOLOR[m]+'"><td class="who"><span class="dotm"></span>'+m+'</td>'+
+        '<td><input inputmode="decimal" autocomplete="off" data-mm="'+m+'" data-k="temp" value="'+v("temp")+'" aria-label="'+m+' 온도"></td>'+
+        '<td><input inputmode="numeric" autocomplete="off" data-mm="'+m+'" data-k="plays" value="'+v("plays")+'" aria-label="'+m+' 음악감상"></td>'+
+        '<td><input inputmode="numeric" autocomplete="off" data-mm="'+m+'" data-k="likes" value="'+v("likes")+'" aria-label="'+m+' 좋아요"></td>'+
+        '<td><input inputmode="numeric" autocomplete="off" data-mm="'+m+'" data-k="closest" value="'+v("closest")+'" aria-label="'+m+' 가까웠던 날"></td>'+
+        [0,1,2].map(i=>{ const t=tops[i]||["",""]; return '<td><div class="tp"><input placeholder="곡명" data-mm="'+m+'" data-tn="'+i+'" value="'+esc(t[0])+'" aria-label="'+m+' TOP'+(i+1)+' 곡명"><input inputmode="numeric" placeholder="회" data-mm="'+m+'" data-tc="'+i+'" value="'+(t[1]??"")+'" aria-label="'+m+' TOP'+(i+1)+' 횟수"></div></td>'; }).join("")+
+      '</tr>';
+    });
+    document.getElementById("mMember").innerHTML=html+'</tbody>';
+  }
   // top3 names carry over from the latest record so only counts need typing
   const names = (seed.top||[]).map(x=>[x[0], e? x[1] : ""]);
   topInputs(names.length?names:[]);
@@ -724,13 +770,22 @@ document.getElementById("mSave").addEventListener("click", ()=>{
     closest:num(document.getElementById("mClosest").value),
     top
   };
-  const mt={}; document.querySelectorAll("[data-mt]").forEach(i=>{ const v=num(i.value); if(v!==null) mt[i.dataset.mt]=v; });
-  if(Object.keys(mt).length) e.mt=mt;
-  if(bad(...Object.values(mt))){ toast("숫자로 입력해 주세요"); return; }
+  const mm={}, mmPatch={}, mvals=[];
+  MEMBERS.forEach(m=>{
+    const r={};
+    ["temp","plays","likes","closest"].forEach(k=>{ const v=num(document.querySelector('[data-mm="'+m+'"][data-k="'+k+'"]').value); mvals.push(v); if(v!==null) r[k]=v; });
+    const t=[];
+    for(let i=0;i<3;i++){ const n=document.querySelector('[data-mm="'+m+'"][data-tn="'+i+'"]').value.trim(); const c=num(document.querySelector('[data-mm="'+m+'"][data-tc="'+i+'"]').value); mvals.push(c); if(n) t.push([n,c]); }
+    const hasNum=Object.keys(r).length>0 || t.some(x=>x[1]!==null);
+    if(hasNum){ if(t.length) r.top=t; mm[m]=r; mmPatch[m]=Object.assign({temp:null,plays:null,likes:null,closest:null,top:null},r); }
+    else mmPatch[m]=null;
+  });
+  if(bad(...mvals)){ toast("숫자로 입력해 주세요"); return; }
+  if(Object.keys(mm).length) e.mm=mm;
   if(bad(e.temp,e.plays,e.likes,e.closest,...top.map(x=>x[1]))){ toast("숫자로 입력해 주세요"); return; }
-  if(e.temp===null&&e.plays===null&&e.likes===null&&e.closest===null&&!top.length&&!e.mt){ toast("입력한 값이 없어요"); return; }
+  if(e.temp===null&&e.plays===null&&e.likes===null&&e.closest===null&&!top.length&&!e.mm){ toast("입력한 값이 없어요"); return; }
   const was = !!state.melon.log[d];
-  state.melon.log[d]=e; weekAnchor.melon=monday(d); persist({melon:{log:{[d]:e}}}); renderMelon(); fillMelonForm(); renderToday();
+  state.melon.log[d]=e; weekAnchor.melon=monday(d); persist({melon:{log:{[d]:Object.assign({},e,{mt:null,mm:mmPatch})}}}); renderMelon(); fillMelonForm(); renderToday();
   toast(short(d)+" 멜론 기록 "+(was?"수정":"저장"));
   document.getElementById("mTable").closest(".panel").scrollIntoView({behavior:"auto",block:"start"});
 });
@@ -748,18 +803,18 @@ function renderMelon(){
   document.getElementById("tempLeft").textContent = temp===null ? "온도를 기록해 주세요" : (temp>=99 ? "달성" : (Math.round((99-temp)*10)/10)+"°");
   document.getElementById("tempBar").style.width = temp===null ? "0" : Math.min(100, temp/99*100)+"%";
   document.getElementById("mtList").innerHTML = MEMBERS.map(m=>{
-    const q=prevVal(log,"9999-99-99",x=>x.mt&&x.mt[m]!=null?x.mt[m]:null); const v=q?q.v:null;
+    const q=prevVal(log,"9999-99-99",mget(m,"temp")); const v=q?q.v:null;
     return '<div class="mt-row" style="--mc:'+MCOLOR[m]+'"><b><span class="dotm"></span>'+m+'</b><div class="mt-bar"><i style="width:'+(v==null?0:Math.min(100,v/99*100))+'%"></i></div><span class="v">'+(v==null?'—':v+'°')+'</span></div>';
   }).join("");
 
   const start = weekAnchor.melon;
   document.querySelector('[data-weeklabel="melon"]').textContent = short(start)+" – "+short(addDays(start,6));
   const t = todayStr();
-  let rows = '<thead><tr><th>날짜</th><th>온도</th><th>음악감상</th><th>좋아요</th><th>가장 가까웠던 날</th><th>멤버 온도</th><th>TOP3</th><th></th></tr></thead><tbody>';
+  let rows = '<thead><tr><th>날짜</th><th>온도</th><th>음악감상</th><th>좋아요</th><th>가장 가까웠던 날</th><th>TOP3</th><th></th></tr></thead><tbody>';
   const dailyPlays=[];
   for(let i=0;i<7;i++){
     const d = addDays(start,i); const e = log[d];
-    if(!e){ rows += '<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td><td class="empty" colspan="7">기록 없음</td></tr>'; dailyPlays.push(null); continue; }
+    if(!e){ rows += '<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td><td class="empty" colspan="6">기록 없음</td></tr>'; dailyPlays.push(null); continue; }
     const pp = prevVal(log,d,x=>x.plays);
     dailyPlays.push(e.plays!=null&&pp ? e.plays-pp.v : null);
     const prevEntry = prevVal(log,d,x=>x.top&&x.top.length?x.top:null);
@@ -773,7 +828,6 @@ function renderMelon(){
       '<td class="num">'+fmt(e.plays)+deltaHTML(e.plays, pp,"more")+'</td>'+
       '<td class="num">'+fmt(e.likes)+deltaHTML(e.likes, prevVal(log,d,x=>x.likes),"more")+'</td>'+
       '<td class="num">'+fmt(e.closest)+deltaHTML(e.closest, prevVal(log,d,x=>x.closest),"less")+'</td>'+
-      '<td><div class="mt-cell">'+MEMBERS.filter(m=>e.mt&&e.mt[m]!=null).map(m=>'<span>'+m+'</span><span class="num">'+e.mt[m]+'°'+deltaHTML(e.mt[m], prevVal(log,d,x=>x.mt&&x.mt[m]!=null?x.mt[m]:null),"more")+'</span>').join("")+'</div>'+(e.mt?'':'—')+'</td>'+
       '<td><ol class="top3">'+topHtml+'</ol></td><td><button class="editbtn" data-edit="'+d+'">수정</button></td></tr>';
   }
   document.getElementById("mTable").innerHTML = rows+"</tbody>";
@@ -795,7 +849,33 @@ function renderMelon(){
   if(gT!=null) parts.push(sumPart("온도", Math.round(gT*10)/10, "more", "°"));
   if(gC!=null) parts.push(sumPart("가장 가까웠던 날", gC, "less", ""));
   document.getElementById("mWeekSum").innerHTML = parts.length ? "이번 주 변화 · "+parts.join(" · ") : "이 주에는 기록이 없어요";
+  renderMemberWeek(start);
 }
+const mmOpen=(()=>{ try{ return JSON.parse(localStorage.getItem("rescene-mm-open")||"null"); }catch(e){ return null; } })()||{};
+function renderMemberWeek(start){
+  const log=state.melon.log, t=todayStr();
+  document.getElementById("mMemberWeek").innerHTML=MEMBERS.map(m=>{
+    let rows='<thead><tr><th>날짜</th><th>온도</th><th>음악감상</th><th>좋아요</th><th>가까웠던 날</th><th>TOP3</th></tr></thead><tbody>';
+    let has=0;
+    for(let i=0;i<7;i++){
+      const d=addDays(start,i); const r=memberOf(log[d],m);
+      if(!r){ rows+='<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td><td class="empty" colspan="5">기록 없음</td></tr>'; continue; }
+      has++;
+      const prevTop=prevVal(log,d,x=>{ const q=memberOf(x,m); return q&&q.top&&q.top.length?q.top:null; });
+      const topHtml=(r.top||[]).map(([n,c])=>{ let dd=""; if(prevTop&&c!=null){ const f=prevTop.v.find(x=>x[0]===n); if(f&&f[1]!=null) dd=deltaHTML(c,{v:f[1]},"more"); } return '<li>'+esc(n)+' <span class="num">'+fmt(c)+'</span>'+dd+'</li>'; }).join("");
+      rows+='<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td>'+
+        '<td class="num">'+(r.temp==null?"—":r.temp+"°")+deltaHTML(r.temp,prevVal(log,d,mget(m,"temp")),"more")+'</td>'+
+        '<td class="num">'+fmt(r.plays)+deltaHTML(r.plays,prevVal(log,d,mget(m,"plays")),"more")+'</td>'+
+        '<td class="num">'+fmt(r.likes)+deltaHTML(r.likes,prevVal(log,d,mget(m,"likes")),"more")+'</td>'+
+        '<td class="num">'+fmt(r.closest)+deltaHTML(r.closest,prevVal(log,d,mget(m,"closest")),"less")+'</td>'+
+        '<td><ol class="top3">'+topHtml+'</ol></td></tr>';
+    }
+    const last=prevVal(log,"9999-99-99",mget(m,"temp"));
+    const open=mmOpen[m]!==false;
+    return '<details class="mmw" data-mmw="'+m+'" style="--mc:'+MCOLOR[m]+'"'+(open?' open':'')+'><summary><span class="dotm"></span>'+m+'<span class="hint">'+(last?'최근 '+last.v+'° · ':'')+'이번 주 '+has+'일 기록</span></summary><div class="tbl-wrap"><table>'+rows+'</tbody></table></div></details>';
+  }).join("");
+}
+document.getElementById("mMemberWeek").addEventListener("toggle", e=>{ const d=e.target.closest("[data-mmw]"); if(!d) return; mmOpen[d.dataset.mmw]=d.open; try{ localStorage.setItem("rescene-mm-open",JSON.stringify(mmOpen)); }catch(err){} }, true);
 // label + cute arrow badge for weekly summaries
 function sumPart(label, diff, kind, unit){
   if(diff===0) return label+' <span class="d flat">±0</span>';
@@ -904,9 +984,9 @@ function renderBwa(){
 
 
 /* ---------- PHOTOCARDS ---------- */
-const PC_CATALOG = [{"id": "cu1", "title": "CU 405빵 콜라보 시즌1", "price": "1장 2,500원 (빵 1개)", "items": [{"id": "cu1-01", "name": "파이리 원이", "m": "원이", "img": "pc/cu1-01.jpg", "r": 0.784}, {"id": "cu1-02", "name": "이뻐? 원이", "m": "원이", "img": "pc/cu1-02.jpg", "r": 0.784}, {"id": "cu1-03", "name": "하트 원이", "m": "원이", "img": "pc/cu1-03.jpg", "r": 0.784}, {"id": "cu1-04", "name": "오놈놈 원이", "m": "원이", "img": "pc/cu1-04.jpg", "r": 0.784}, {"id": "cu1-05", "name": "증사 제나", "m": "제나", "img": "pc/cu1-05.jpg", "r": 0.784}, {"id": "cu1-06", "name": "흠? 제나", "m": "제나", "img": "pc/cu1-06.jpg", "r": 0.784}, {"id": "cu1-07", "name": "하트 제나", "m": "제나", "img": "pc/cu1-07.jpg", "r": 0.784}, {"id": "cu1-08", "name": "읍움움 제나", "m": "제나", "img": "pc/cu1-08.jpg", "r": 0.784}, {"id": "cu1-09", "name": "더블하트 리브", "m": "리브", "img": "pc/cu1-09.jpg", "r": 0.784}, {"id": "cu1-10", "name": "우하트 리브", "m": "리브", "img": "pc/cu1-10.jpg", "r": 0.784}, {"id": "cu1-11", "name": "좌하트 리브", "m": "리브", "img": "pc/cu1-11.jpg", "r": 0.784}, {"id": "cu1-12", "name": "아냥냥 리브", "m": "리브", "img": "pc/cu1-12.jpg", "r": 0.784}, {"id": "cu1-13", "name": "야호 미나미", "m": "미나미", "img": "pc/cu1-13.jpg", "r": 0.784}, {"id": "cu1-14", "name": "반하트 미나미", "m": "미나미", "img": "pc/cu1-14.jpg", "r": 0.784}, {"id": "cu1-15", "name": "풀하트 미나미", "m": "미나미", "img": "pc/cu1-15.jpg", "r": 0.784}, {"id": "cu1-16", "name": "빵 든 미나미", "m": "미나미", "img": "pc/cu1-16.jpg", "r": 0.784}, {"id": "cu1-17", "name": "메갓 윙크", "m": "메이", "img": "pc/cu1-17.jpg", "r": 0.784}, {"id": "cu1-18", "name": "메갓 핫걸", "m": "메이", "img": "pc/cu1-18.jpg", "r": 0.784}, {"id": "cu1-19", "name": "메갓 반하트", "m": "메이", "img": "pc/cu1-19.jpg", "r": 0.784}, {"id": "cu1-20", "name": "메갓 소두", "m": "메이", "img": "pc/cu1-20.jpg", "r": 0.784}, {"id": "cu1-21", "name": "리트와 메트", "m": "스페셜", "img": "pc/cu1-21.jpg", "r": 0.75}, {"id": "cu1-22", "name": "별이와 원이", "m": "스페셜", "img": "pc/cu1-22.jpg", "r": 0.75}, {"id": "cu1-23", "name": "편순이 원이와 까엉이", "m": "스페셜", "img": "pc/cu1-23.jpg", "r": 1.378}, {"id": "cu1-24", "name": "까미원", "m": "스페셜", "img": "pc/cu1-24.jpg", "r": 1.378}, {"id": "cu1-25", "name": "레고 손을 한 센둥이", "m": "스페셜", "img": "pc/cu1-25.jpg", "r": 1.378}, {"id": "cu1-26", "name": "일반 단체 사진", "m": "스페셜", "img": "pc/cu1-26.jpg", "r": 1.378}, {"id": "cu1-27", "name": "시그니처 포즈 단체 사진", "m": "스페셜", "img": "pc/cu1-27.jpg", "r": 1.378}]}, {"id": "dom", "title": "도미노 콜라보", "price": "1장 29,520원 (1차 피자 포장 주문)", "items": [{"id": "dom-01", "name": "도미노 원이", "m": "원이", "img": "pc/dom-01.jpg", "r": 0.748}, {"id": "dom-02", "name": "도미노 제나", "m": "제나", "img": "pc/dom-02.jpg", "r": 0.748}, {"id": "dom-03", "name": "도미노 리브", "m": "리브", "img": "pc/dom-03.jpg", "r": 0.748}, {"id": "dom-04", "name": "도미노 미나미", "m": "미나미", "img": "pc/dom-04.jpg", "r": 0.748}, {"id": "dom-05", "name": "도미노 메이", "m": "메이", "img": "pc/dom-05.jpg", "r": 0.748}]}, {"id": "hol", "title": "할리스 콜라보", "price": "1장 13,500원", "items": [{"id": "hol-01", "name": "할리스 카드 1", "m": "", "img": ""}, {"id": "hol-02", "name": "할리스 카드 2", "m": "", "img": ""}, {"id": "hol-03", "name": "할리스 카드 3", "m": "", "img": ""}, {"id": "hol-04", "name": "할리스 카드 4", "m": "", "img": ""}, {"id": "hol-05", "name": "할리스 카드 5", "m": "", "img": ""}]}, {"id": "pss", "title": "펄스 성수 팝업", "price": "1장 8,900원", "items": [{"id": "pss-01", "name": "펄스 성수 카드 1", "m": "", "img": ""}, {"id": "pss-02", "name": "펄스 성수 카드 2", "m": "", "img": ""}, {"id": "pss-03", "name": "펄스 성수 카드 3", "m": "", "img": ""}, {"id": "pss-04", "name": "펄스 성수 카드 4", "m": "", "img": ""}, {"id": "pss-05", "name": "펄스 성수 카드 5", "m": "", "img": ""}]}, {"id": "dl", "title": "CU 덕연이 딸 도시락", "price": "1장 5,900원 (도시락 구매)", "items": [{"id": "dl-01", "name": "기본 원이", "m": "원이", "img": "pc/dl-01.jpg", "r": 0.784}, {"id": "dl-02", "name": "오놈놈 원이", "m": "원이", "img": "pc/dl-02.jpg", "r": 0.784}, {"id": "dl-03", "name": "도시락 먹었어? 원이", "m": "원이", "img": "pc/dl-03.jpg", "r": 0.784}, {"id": "dl-04", "name": "브이 원이", "m": "원이", "img": "pc/dl-04.jpg", "r": 0.784}, {"id": "dl-05", "name": "기울인 원이", "m": "원이", "img": "pc/dl-05.jpg", "r": 0.784}, {"id": "dl-06", "name": "한 숟가락 원이", "m": "원이", "img": "pc/dl-06.jpg", "r": 0.784}, {"id": "dl-07", "name": "한 숟갈 완료 원이", "m": "원이", "img": "pc/dl-07.jpg", "r": 0.784}, {"id": "dl-08", "name": "도시락 먹을 준비 원이", "m": "원이", "img": "pc/dl-08.jpg", "r": 0.784}, {"id": "dl-09", "name": "마 묵으라 원이", "m": "원이", "img": "pc/dl-09.jpg", "r": 0.784}, {"id": "dl-10", "name": "이 맛이야 원이", "m": "원이", "img": "pc/dl-10.jpg", "r": 0.784}, {"id": "dl-11", "name": "젓가락 준비 원이", "m": "원이", "img": "pc/dl-11.jpg", "r": 0.784}, {"id": "dl-12", "name": "젓가락 보조개 원이", "m": "원이", "img": "pc/dl-12.jpg", "r": 0.784}, {"id": "dl-13", "name": "고양이 원이", "m": "원이", "img": "pc/dl-13.jpg", "r": 0.784}, {"id": "dl-14", "name": "진짜 고양이 원이", "m": "원이", "img": "pc/dl-14.jpg", "r": 0.784}, {"id": "dl-15", "name": "크앙 원이", "m": "원이", "img": "pc/dl-15.jpg", "r": 0.784}]}, {"id": "plk", "title": "펄스 럭키드로우", "price": "1장 5,900원", "items": [{"id": "plk-01", "name": "럭키드로우 카드 1", "m": "", "img": ""}, {"id": "plk-02", "name": "럭키드로우 카드 2", "m": "", "img": ""}, {"id": "plk-03", "name": "럭키드로우 카드 3", "m": "", "img": ""}, {"id": "plk-04", "name": "럭키드로우 카드 4", "m": "", "img": ""}, {"id": "plk-05", "name": "럭키드로우 카드 5", "m": "", "img": ""}, {"id": "plk-06", "name": "럭키드로우 카드 6", "m": "", "img": ""}, {"id": "plk-07", "name": "럭키드로우 카드 7", "m": "", "img": ""}, {"id": "plk-08", "name": "럭키드로우 카드 8", "m": "", "img": ""}, {"id": "plk-09", "name": "럭키드로우 카드 9", "m": "", "img": ""}, {"id": "plk-10", "name": "럭키드로우 카드 10", "m": "", "img": ""}]}, {"id": "cu2", "title": "CU 405빵 콜라보 시즌2", "price": "1장 2,500원 (빵 구매)", "items": [{"id": "cu2-01", "name": "원이 머리위 하트", "m": "원이", "img": "pc/cu2-01.jpg", "r": 0.784}, {"id": "cu2-02", "name": "원이 빵먹으면", "m": "원이", "img": "pc/cu2-02.jpg", "r": 0.784}, {"id": "cu2-03", "name": "화이또 원이", "m": "원이", "img": "pc/cu2-03.jpg", "r": 0.784}, {"id": "cu2-04", "name": "모여라 리마인 원이", "m": "원이", "img": "pc/cu2-04.jpg", "r": 0.784}, {"id": "cu2-05", "name": "화이또 제나", "m": "제나", "img": "pc/cu2-05.jpg", "r": 0.784}, {"id": "cu2-06", "name": "제나의 하트", "m": "제나", "img": "pc/cu2-06.jpg", "r": 0.784}, {"id": "cu2-07", "name": "제나의 지금 몇시", "m": "제나", "img": "pc/cu2-07.jpg", "r": 0.784}, {"id": "cu2-08", "name": "제나의 리마인", "m": "제나", "img": "pc/cu2-08.jpg", "r": 0.784}, {"id": "cu2-09", "name": "리브의 리마인", "m": "리브", "img": "pc/cu2-09.jpg", "r": 0.784}, {"id": "cu2-10", "name": "리브의 지금 몇시", "m": "리브", "img": "pc/cu2-10.jpg", "r": 0.784}, {"id": "cu2-11", "name": "리브의 쌍볼 하트", "m": "리브", "img": "pc/cu2-11.jpg", "r": 0.784}, {"id": "cu2-12", "name": "리브의 쌍따봉", "m": "리브", "img": "pc/cu2-12.jpg", "r": 0.784}, {"id": "cu2-13", "name": "미나미의 쌍볼", "m": "미나미", "img": "pc/cu2-13.jpg", "r": 0.784}, {"id": "cu2-14", "name": "미나미의 나여 나", "m": "미나미", "img": "pc/cu2-14.jpg", "r": 0.784}, {"id": "cu2-15", "name": "미나미의 하트", "m": "미나미", "img": "pc/cu2-15.jpg", "r": 0.784}, {"id": "cu2-16", "name": "미나미의 모여라", "m": "미나미", "img": "pc/cu2-16.jpg", "r": 0.784}, {"id": "cu2-17", "name": "메이시", "m": "메이", "img": "pc/cu2-17.jpg", "r": 0.784}, {"id": "cu2-18", "name": "메갓의 쌍 따봉", "m": "메이", "img": "pc/cu2-18.jpg", "r": 0.784}, {"id": "cu2-19", "name": "메갓의 쌍볼 하트", "m": "메이", "img": "pc/cu2-19.jpg", "r": 0.784}, {"id": "cu2-20", "name": "메갓의 모여 리마인", "m": "메이", "img": "pc/cu2-20.jpg", "r": 0.784}, {"id": "cu2-21", "name": "너도 나도 좋은 그림감", "m": "스페셜", "img": "pc/cu2-21.jpg", "r": 1.378}, {"id": "cu2-22", "name": "하트 재탕 아닙니다", "m": "스페셜", "img": "pc/cu2-22.jpg", "r": 1.378}, {"id": "cu2-23", "name": "리트메트 가능중", "m": "스페셜", "img": "pc/cu2-23.jpg", "r": 1.378}, {"id": "cu2-24", "name": "턱과 볼의 조화", "m": "스페셜", "img": "pc/cu2-24.jpg", "r": 1.378}, {"id": "cu2-25", "name": "갤럭시 쓰세요", "m": "스페셜", "img": "pc/cu2-25.jpg", "r": 1.378}, {"id": "cu2-26", "name": "빵레르기 파~!", "m": "스페셜", "img": "pc/cu2-26.jpg", "r": 1.378}, {"id": "cu2-27", "name": "볼하트 메이들리", "m": "스페셜", "img": "pc/cu2-27.jpg", "r": 1.378}, {"id": "cu2-28", "name": "모두 혈당 스파이크", "m": "스페셜", "img": "pc/cu2-28.jpg", "r": 1.378}]}, {"id": "nrd", "title": "나랑드 콜라보", "price": "1장 20,000원 (한정판 패키지)", "items": [{"id": "nrd-01", "name": "나랑드 원이", "m": "원이", "img": "pc/nrd-01.jpg", "r": 0.748}, {"id": "nrd-02", "name": "나랑드 제나", "m": "제나", "img": "pc/nrd-02.jpg", "r": 0.748}, {"id": "nrd-03", "name": "나랑드 리브", "m": "리브", "img": "pc/nrd-03.jpg", "r": 0.748}, {"id": "nrd-04", "name": "나랑드 미나미", "m": "미나미", "img": "pc/nrd-04.jpg", "r": 0.748}, {"id": "nrd-05", "name": "나랑드 메이", "m": "메이", "img": "pc/nrd-05.jpg", "r": 0.748}]}];
-const MCOLOR={"원이":"#EE6A93","제나":"#F39BBB","리브":"#4FC7B6","미나미":"#EBB43F","메이":"#86A6EE","스페셜":"#E39A3B","":"#9A8FB8"};
-const PC_ORDER=["원이","리브","미나미","메이","제나","스페셜",""];
+const PC_CATALOG = [{"id": "cu1", "title": "CU 405빵 콜라보 시즌1", "price": "1장 2,500원 (빵 1개)", "items": [{"id": "cu1-01", "name": "파이리 원이", "m": "원이", "img": "pc/cu1-01.jpg", "r": 0.784}, {"id": "cu1-02", "name": "이뻐? 원이", "m": "원이", "img": "pc/cu1-02.jpg", "r": 0.784}, {"id": "cu1-03", "name": "하트 원이", "m": "원이", "img": "pc/cu1-03.jpg", "r": 0.784}, {"id": "cu1-04", "name": "오놈놈 원이", "m": "원이", "img": "pc/cu1-04.jpg", "r": 0.784}, {"id": "cu1-05", "name": "증사 제나", "m": "제나", "img": "pc/cu1-05.jpg", "r": 0.784}, {"id": "cu1-06", "name": "흠? 제나", "m": "제나", "img": "pc/cu1-06.jpg", "r": 0.784}, {"id": "cu1-07", "name": "하트 제나", "m": "제나", "img": "pc/cu1-07.jpg", "r": 0.784}, {"id": "cu1-08", "name": "읍움움 제나", "m": "제나", "img": "pc/cu1-08.jpg", "r": 0.784}, {"id": "cu1-09", "name": "더블하트 리브", "m": "리브", "img": "pc/cu1-09.jpg", "r": 0.784}, {"id": "cu1-10", "name": "우하트 리브", "m": "리브", "img": "pc/cu1-10.jpg", "r": 0.784}, {"id": "cu1-11", "name": "좌하트 리브", "m": "리브", "img": "pc/cu1-11.jpg", "r": 0.784}, {"id": "cu1-12", "name": "아냥냥 리브", "m": "리브", "img": "pc/cu1-12.jpg", "r": 0.784}, {"id": "cu1-13", "name": "야호 미나미", "m": "미나미", "img": "pc/cu1-13.jpg", "r": 0.784}, {"id": "cu1-14", "name": "반하트 미나미", "m": "미나미", "img": "pc/cu1-14.jpg", "r": 0.784}, {"id": "cu1-15", "name": "풀하트 미나미", "m": "미나미", "img": "pc/cu1-15.jpg", "r": 0.784}, {"id": "cu1-16", "name": "빵 든 미나미", "m": "미나미", "img": "pc/cu1-16.jpg", "r": 0.784}, {"id": "cu1-17", "name": "메갓 윙크", "m": "메이", "img": "pc/cu1-17.jpg", "r": 0.784}, {"id": "cu1-18", "name": "메갓 핫걸", "m": "메이", "img": "pc/cu1-18.jpg", "r": 0.784}, {"id": "cu1-19", "name": "메갓 반하트", "m": "메이", "img": "pc/cu1-19.jpg", "r": 0.784}, {"id": "cu1-20", "name": "메갓 소두", "m": "메이", "img": "pc/cu1-20.jpg", "r": 0.784}, {"id": "cu1-21", "name": "리트와 메트", "m": "스페셜", "img": "pc/cu1-21.jpg", "r": 0.75}, {"id": "cu1-22", "name": "별이와 원이", "m": "스페셜", "img": "pc/cu1-22.jpg", "r": 0.75}, {"id": "cu1-23", "name": "편순이 원이와 까엉이", "m": "스페셜", "img": "pc/cu1-23.jpg", "r": 1.378}, {"id": "cu1-24", "name": "까미원", "m": "스페셜", "img": "pc/cu1-24.jpg", "r": 1.378}, {"id": "cu1-25", "name": "레고 손을 한 센둥이", "m": "스페셜", "img": "pc/cu1-25.jpg", "r": 1.378}, {"id": "cu1-26", "name": "일반 단체 사진", "m": "스페셜", "img": "pc/cu1-26.jpg", "r": 1.378}, {"id": "cu1-27", "name": "시그니처 포즈 단체 사진", "m": "스페셜", "img": "pc/cu1-27.jpg", "r": 1.378}]}, {"id": "dom", "title": "도미노 콜라보", "price": "1장 29,520원 (1차 피자 포장 주문)", "items": [{"id": "dom-01", "name": "도미노 원이", "m": "원이", "img": "pc/dom-01.jpg", "r": 0.748}, {"id": "dom-02", "name": "도미노 제나", "m": "제나", "img": "pc/dom-02.jpg", "r": 0.748}, {"id": "dom-03", "name": "도미노 리브", "m": "리브", "img": "pc/dom-03.jpg", "r": 0.748}, {"id": "dom-04", "name": "도미노 미나미", "m": "미나미", "img": "pc/dom-04.jpg", "r": 0.748}, {"id": "dom-05", "name": "도미노 메이", "m": "메이", "img": "pc/dom-05.jpg", "r": 0.748}]}, {"id": "hol", "title": "할리스 콜라보", "price": "1장 13,500원", "items": [{"id": "hol-01", "name": "할리스 원이", "m": "원이", "img": "pc/hol-01.jpg", "r": 0.773}, {"id": "hol-02", "name": "할리스 제나", "m": "제나", "img": "pc/hol-02.jpg", "r": 0.773}, {"id": "hol-03", "name": "할리스 반하트 리브", "m": "리브", "img": "pc/hol-03.jpg", "r": 0.773}, {"id": "hol-04", "name": "할리스 윙크 미나미", "m": "미나미", "img": "pc/hol-04.jpg", "r": 0.773}, {"id": "hol-05", "name": "할리스 윙크 메이", "m": "메이", "img": "pc/hol-05.jpg", "r": 0.773}]}, {"id": "pss", "title": "펄스 성수 팝업", "price": "1장 8,900원", "items": [{"id": "pss-01", "name": "원이 · 제나", "m": "듀오", "img": "pc/pss-01.jpg", "r": 0.766}, {"id": "pss-02", "name": "원이 · 리브", "m": "듀오", "img": "pc/pss-02.jpg", "r": 0.766}, {"id": "pss-03", "name": "제나 · 메이", "m": "듀오", "img": "pc/pss-03.jpg", "r": 0.766}, {"id": "pss-04", "name": "미나미 · 메이", "m": "듀오", "img": "pc/pss-04.jpg", "r": 0.766}, {"id": "pss-05", "name": "미나미 · 리브", "m": "듀오", "img": "pc/pss-05.jpg", "r": 0.766}]}, {"id": "dl", "title": "CU 덕연이 딸 도시락", "price": "1장 5,900원 (도시락 구매)", "items": [{"id": "dl-01", "name": "기본 원이", "m": "원이", "img": "pc/dl-01.jpg", "r": 0.784}, {"id": "dl-02", "name": "오놈놈 원이", "m": "원이", "img": "pc/dl-02.jpg", "r": 0.784}, {"id": "dl-03", "name": "도시락 먹었어? 원이", "m": "원이", "img": "pc/dl-03.jpg", "r": 0.784}, {"id": "dl-04", "name": "브이 원이", "m": "원이", "img": "pc/dl-04.jpg", "r": 0.784}, {"id": "dl-05", "name": "기울인 원이", "m": "원이", "img": "pc/dl-05.jpg", "r": 0.784}, {"id": "dl-06", "name": "한 숟가락 원이", "m": "원이", "img": "pc/dl-06.jpg", "r": 0.784}, {"id": "dl-07", "name": "한 숟갈 완료 원이", "m": "원이", "img": "pc/dl-07.jpg", "r": 0.784}, {"id": "dl-08", "name": "도시락 먹을 준비 원이", "m": "원이", "img": "pc/dl-08.jpg", "r": 0.784}, {"id": "dl-09", "name": "마 묵으라 원이", "m": "원이", "img": "pc/dl-09.jpg", "r": 0.784}, {"id": "dl-10", "name": "이 맛이야 원이", "m": "원이", "img": "pc/dl-10.jpg", "r": 0.784}, {"id": "dl-11", "name": "젓가락 준비 원이", "m": "원이", "img": "pc/dl-11.jpg", "r": 0.784}, {"id": "dl-12", "name": "젓가락 보조개 원이", "m": "원이", "img": "pc/dl-12.jpg", "r": 0.784}, {"id": "dl-13", "name": "고양이 원이", "m": "원이", "img": "pc/dl-13.jpg", "r": 0.784}, {"id": "dl-14", "name": "진짜 고양이 원이", "m": "원이", "img": "pc/dl-14.jpg", "r": 0.784}, {"id": "dl-15", "name": "크앙 원이", "m": "원이", "img": "pc/dl-15.jpg", "r": 0.784}]}, {"id": "plk", "title": "펄스 럭키드로우", "price": "1장 5,900원", "items": [{"id": "plk-01", "name": "원이 1", "m": "원이", "img": "pc/plk-01.jpg", "r": 0.773}, {"id": "plk-02", "name": "원이 2", "m": "원이", "img": "pc/plk-02.jpg", "r": 0.773}, {"id": "plk-03", "name": "제나 1", "m": "제나", "img": "pc/plk-03.jpg", "r": 0.773}, {"id": "plk-04", "name": "제나 2", "m": "제나", "img": "pc/plk-04.jpg", "r": 0.773}, {"id": "plk-05", "name": "리브 1", "m": "리브", "img": "pc/plk-05.jpg", "r": 0.773}, {"id": "plk-06", "name": "리브 2", "m": "리브", "img": "pc/plk-06.jpg", "r": 0.773}, {"id": "plk-07", "name": "미나미 1", "m": "미나미", "img": "pc/plk-07.jpg", "r": 0.773}, {"id": "plk-08", "name": "미나미 2", "m": "미나미", "img": "pc/plk-08.jpg", "r": 0.773}, {"id": "plk-09", "name": "메이 1", "m": "메이", "img": "pc/plk-09.jpg", "r": 0.773}, {"id": "plk-10", "name": "메이 2", "m": "메이", "img": "pc/plk-10.jpg", "r": 0.773}]}, {"id": "cu2", "title": "CU 405빵 콜라보 시즌2", "price": "1장 2,500원 (빵 구매)", "items": [{"id": "cu2-01", "name": "원이 머리위 하트", "m": "원이", "img": "pc/cu2-01.jpg", "r": 0.784}, {"id": "cu2-02", "name": "원이 빵먹으면", "m": "원이", "img": "pc/cu2-02.jpg", "r": 0.784}, {"id": "cu2-03", "name": "화이또 원이", "m": "원이", "img": "pc/cu2-03.jpg", "r": 0.784}, {"id": "cu2-04", "name": "모여라 리마인 원이", "m": "원이", "img": "pc/cu2-04.jpg", "r": 0.784}, {"id": "cu2-05", "name": "화이또 제나", "m": "제나", "img": "pc/cu2-05.jpg", "r": 0.784}, {"id": "cu2-06", "name": "제나의 하트", "m": "제나", "img": "pc/cu2-06.jpg", "r": 0.784}, {"id": "cu2-07", "name": "제나의 지금 몇시", "m": "제나", "img": "pc/cu2-07.jpg", "r": 0.784}, {"id": "cu2-08", "name": "제나의 리마인", "m": "제나", "img": "pc/cu2-08.jpg", "r": 0.784}, {"id": "cu2-09", "name": "리브의 리마인", "m": "리브", "img": "pc/cu2-09.jpg", "r": 0.784}, {"id": "cu2-10", "name": "리브의 지금 몇시", "m": "리브", "img": "pc/cu2-10.jpg", "r": 0.784}, {"id": "cu2-11", "name": "리브의 쌍볼 하트", "m": "리브", "img": "pc/cu2-11.jpg", "r": 0.784}, {"id": "cu2-12", "name": "리브의 쌍따봉", "m": "리브", "img": "pc/cu2-12.jpg", "r": 0.784}, {"id": "cu2-13", "name": "미나미의 쌍볼", "m": "미나미", "img": "pc/cu2-13.jpg", "r": 0.784}, {"id": "cu2-14", "name": "미나미의 나여 나", "m": "미나미", "img": "pc/cu2-14.jpg", "r": 0.784}, {"id": "cu2-15", "name": "미나미의 하트", "m": "미나미", "img": "pc/cu2-15.jpg", "r": 0.784}, {"id": "cu2-16", "name": "미나미의 모여라", "m": "미나미", "img": "pc/cu2-16.jpg", "r": 0.784}, {"id": "cu2-17", "name": "메이시", "m": "메이", "img": "pc/cu2-17.jpg", "r": 0.784}, {"id": "cu2-18", "name": "메갓의 쌍 따봉", "m": "메이", "img": "pc/cu2-18.jpg", "r": 0.784}, {"id": "cu2-19", "name": "메갓의 쌍볼 하트", "m": "메이", "img": "pc/cu2-19.jpg", "r": 0.784}, {"id": "cu2-20", "name": "메갓의 모여 리마인", "m": "메이", "img": "pc/cu2-20.jpg", "r": 0.784}, {"id": "cu2-21", "name": "너도 나도 좋은 그림감", "m": "스페셜", "img": "pc/cu2-21.jpg", "r": 1.378}, {"id": "cu2-22", "name": "하트 재탕 아닙니다", "m": "스페셜", "img": "pc/cu2-22.jpg", "r": 1.378}, {"id": "cu2-23", "name": "리트메트 가능중", "m": "스페셜", "img": "pc/cu2-23.jpg", "r": 1.378}, {"id": "cu2-24", "name": "턱과 볼의 조화", "m": "스페셜", "img": "pc/cu2-24.jpg", "r": 1.378}, {"id": "cu2-25", "name": "갤럭시 쓰세요", "m": "스페셜", "img": "pc/cu2-25.jpg", "r": 1.378}, {"id": "cu2-26", "name": "빵레르기 파~!", "m": "스페셜", "img": "pc/cu2-26.jpg", "r": 1.378}, {"id": "cu2-27", "name": "볼하트 메이들리", "m": "스페셜", "img": "pc/cu2-27.jpg", "r": 1.378}, {"id": "cu2-28", "name": "모두 혈당 스파이크", "m": "스페셜", "img": "pc/cu2-28.jpg", "r": 1.378}]}, {"id": "nrd", "title": "나랑드 콜라보", "price": "1장 20,000원 (한정판 패키지)", "items": [{"id": "nrd-01", "name": "나랑드 원이", "m": "원이", "img": "pc/nrd-01.jpg", "r": 0.748}, {"id": "nrd-02", "name": "나랑드 제나", "m": "제나", "img": "pc/nrd-02.jpg", "r": 0.748}, {"id": "nrd-03", "name": "나랑드 리브", "m": "리브", "img": "pc/nrd-03.jpg", "r": 0.748}, {"id": "nrd-04", "name": "나랑드 미나미", "m": "미나미", "img": "pc/nrd-04.jpg", "r": 0.748}, {"id": "nrd-05", "name": "나랑드 메이", "m": "메이", "img": "pc/nrd-05.jpg", "r": 0.748}]}];
+const MCOLOR={"원이":"#EE6A93","제나":"#F39BBB","리브":"#4FC7B6","미나미":"#EBB43F","메이":"#86A6EE","스페셜":"#E39A3B","듀오":"#B48BE0","":"#9A8FB8"};
+const PC_ORDER=["원이","리브","미나미","메이","제나","듀오","스페셜",""];
 let pcFilter="전체";
 const pcClosed=(()=>{ try{ return JSON.parse(localStorage.getItem("rescene-pc-closed")||"{}"); }catch(e){ return {}; } })();
 function pcCount(id){ return (state.pc&&state.pc[id])||0; }
