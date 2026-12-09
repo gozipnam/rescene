@@ -116,8 +116,11 @@ td.empty{color:var(--muted)}
 .dot{width:16px;height:16px;border-radius:50%;margin:0 auto;border:1.5px solid var(--line)}
 .dot.y{background:var(--lilac);border-color:var(--lilac)}
 
-.top3 li{font-size:13px}
-.top3{margin:0;padding-left:18px}
+.top3{margin:0;padding:0;list-style:none;counter-reset:t;display:grid;gap:6px;min-width:240px}
+.top3 li{font-size:13px;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px 14px;align-items:baseline;counter-increment:t}
+.top3 li::before{content:counter(t);color:var(--muted);font-variant-numeric:tabular-nums}
+.top3 .sg{word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+.top3 .ct{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:10px;border-left:1px solid var(--line)}
 .hero{position:relative;overflow:hidden;border-radius:18px;min-height:0;aspect-ratio:2/1;margin-bottom:18px;display:flex;align-items:flex-end;background:linear-gradient(135deg,var(--lilac-soft),color-mix(in srgb,var(--lilac) 30%,var(--bg)))}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--pos,center 30%)}
 .hero.has-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.62))}
@@ -216,7 +219,9 @@ details.mmw summary{cursor:pointer;padding:10px 0;font-weight:600;display:flex;a
 details.mmw summary::-webkit-details-marker{display:none}
 details.mmw summary .hint{font-weight:400;margin-left:auto}
 details.mmw[open] summary{border-bottom:1px solid var(--line)}
-details.mmw table{min-width:620px}
+details.mmw table{min-width:660px;table-layout:fixed}
+details.mmw .top3{min-width:0}
+details.mmw th:nth-child(1){width:92px}details.mmw th:nth-child(2){width:104px}details.mmw th:nth-child(3){width:96px}details.mmw th:nth-child(4){width:68px}details.mmw th:nth-child(5){width:96px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 svg.spark{width:100%;height:90px;display:block}
@@ -821,7 +826,7 @@ function renderMelon(){
     const topHtml = (e.top||[]).map(([n,c])=>{
       let dd="";
       if(prevEntry && c!=null){ const f=prevEntry.v.find(x=>x[0]===n); if(f&&f[1]!=null) dd=deltaHTML(c,{v:f[1]},"more"); }
-      return '<li>'+esc(n)+' <span class="num">'+fmt(c)+'</span>'+dd+'</li>';
+      return '<li><span class="sg" title="'+esc(n)+'">'+esc(n)+'</span><span class="ct">'+(c==null?'—':fmt(c)+'회')+dd+'</span></li>';
     }).join("");
     rows += '<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td>'+
       '<td class="num">'+(e.temp==null?"—":e.temp+"°")+deltaHTML(e.temp, prevVal(log,d,x=>x.temp),"more")+'</td>'+
@@ -862,7 +867,7 @@ function renderMemberWeek(start){
       if(!r){ rows+='<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td><td class="empty" colspan="5">기록 없음</td></tr>'; continue; }
       has++;
       const prevTop=prevVal(log,d,x=>{ const q=memberOf(x,m); return q&&q.top&&q.top.length?q.top:null; });
-      const topHtml=(r.top||[]).map(([n,c])=>{ let dd=""; if(prevTop&&c!=null){ const f=prevTop.v.find(x=>x[0]===n); if(f&&f[1]!=null) dd=deltaHTML(c,{v:f[1]},"more"); } return '<li>'+esc(n)+' <span class="num">'+fmt(c)+'</span>'+dd+'</li>'; }).join("");
+      const topHtml=(r.top||[]).map(([n,c])=>{ let dd=""; if(prevTop&&c!=null){ const f=prevTop.v.find(x=>x[0]===n); if(f&&f[1]!=null) dd=deltaHTML(c,{v:f[1]},"more"); } return '<li><span class="sg" title="'+esc(n)+'">'+esc(n)+'</span><span class="ct">'+(c==null?'—':fmt(c)+'회')+dd+'</span></li>'; }).join("");
       rows+='<tr class="'+(d===t?"today":"")+'"><td>'+short(d)+'</td>'+
         '<td class="num">'+(r.temp==null?"—":r.temp+"°")+deltaHTML(r.temp,prevVal(log,d,mget(m,"temp")),"more")+'</td>'+
         '<td class="num">'+fmt(r.plays)+deltaHTML(r.plays,prevVal(log,d,mget(m,"plays")),"more")+'</td>'+
