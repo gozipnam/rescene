@@ -186,7 +186,7 @@ td.empty{color:var(--muted)}
 .mgroup{margin-top:14px}
 .mgroup h4{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
 .mgroup h4 small{color:var(--muted);font-weight:400}
-.pcgrid{align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
+.pcgrid{align-items:stretch;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
 .pcgrid.wide{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .pcc{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
 .pcc.own{border-color:var(--mc);box-shadow:0 0 0 1px var(--mc)}
@@ -199,8 +199,8 @@ td.empty{color:var(--muted)}
 .pcc .ck{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.7)}
 .pcc.own .ck{background:var(--mc);border-color:var(--mc)}
 .pcc .dup{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#E8638B;color:#fff}
-.pcc .nm{font-size:12px;padding:6px 8px 0;line-height:1.3;word-break:keep-all;min-height:2.6em}
-.pcc .cnt{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 7px}
+.pcc .nm{flex:1;font-size:12px;padding:6px 8px 0;line-height:1.3;word-break:keep-all;min-height:calc(2.6em + 6px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcc .cnt{margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding:4px 6px 7px}
 .pcc .cnt button{padding:0 8px;font-size:14px;line-height:22px;border-radius:7px}
 .pcc .cnt b{font-variant-numeric:tabular-nums;font-size:13px}
 @media (max-width:540px){.pc-top{grid-template-columns:1fr;justify-items:center}.stats3{width:100%}.pcgrid{grid-template-columns:repeat(3,1fr)}.pcgrid.wide{grid-template-columns:repeat(2,1fr)}.memb{gap:4px}}
@@ -1021,7 +1021,7 @@ function renderCards(){
           (x.img?'<img src="'+x.img+'" alt="" loading="lazy">':'<span class="noimg">'+esc(x.name)+'</span>')+
           '<span class="ck" aria-hidden="true">'+(own?'✓':'')+'</span>'+(n>1?'<span class="dup">+'+(n-1)+'</span>':'')+
         '</button>'+
-        '<div class="nm">'+esc(x.name)+'</div>'+
+        '<div class="nm" title="'+esc(x.name)+'">'+esc(x.name)+'</div>'+
         '<div class="cnt"><button data-pcd="'+x.id+'" data-d="-1" aria-label="장수 줄이기">−</button><b>'+n+'장</b><button data-pcd="'+x.id+'" data-d="1" aria-label="장수 늘리기">+</button></div>'+
       '</div>';
     };
