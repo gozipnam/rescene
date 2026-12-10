@@ -222,6 +222,34 @@ details.mmw[open] summary{border-bottom:1px solid var(--line)}
 details.mmw table{min-width:660px;table-layout:fixed}
 details.mmw .top3{min-width:0}
 details.mmw th:nth-child(1){width:92px}details.mmw th:nth-child(2){width:104px}details.mmw th:nth-child(3){width:96px}details.mmw th:nth-child(4){width:68px}details.mmw th:nth-child(5){width:96px}
+
+/* today activity */
+.act-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.act-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.act-sec:first-of-type{border-top:0;padding-top:4px}
+.act-sec h4{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.act-sec h4 a{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+.act-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.act-stats>div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.act-stats small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:2px}
+.act-stats b{font-size:16px;font-variant-numeric:tabular-nums}
+.act-empty{color:var(--muted);font-size:13px;margin:0}
+.act-mem{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;min-width:520px}
+.act-mem td,.act-mem th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.act-mem th{color:var(--muted);font-weight:500;font-size:12px}
+.act-note{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--lilac-soft);color:var(--lilac)}
+.pc-today{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pc-mini{width:74px;font-size:11px;text-align:center;line-height:1.25}
+.pc-mini .im{position:relative;width:74px;height:94px;border-radius:8px;overflow:hidden;background:var(--bg);border:2px solid var(--mc);display:grid;place-items:center;color:var(--muted);padding:4px;word-break:keep-all}
+.pc-mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pc-mini .tg{position:absolute;left:3px;top:3px;z-index:1;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;color:#fff;background:var(--lilac)}
+.pc-mini .tg.dup{background:#E8638B}
+.pc-mini .tg.out{background:#7F8AA6}
+.pc-mini span.n{display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.pc-sum{display:flex;gap:8px;flex-wrap:wrap}
+.pc-sum span{font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--bg)}
+.pc-sum .nw{color:var(--lilac)} .pc-sum .dp{color:#E8638B}
+.pcc .today{position:absolute;left:6px;bottom:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--lilac);color:#fff}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 svg.spark{width:100%;height:90px;display:block}
@@ -265,6 +293,18 @@ svg.spark{width:100%;height:90px;display:block}
         </div>
         <div class="hint" style="text-align:right">기록은 매일 21시 기준이에요.<br>지난 날짜도 각 탭에서 고를 수 있어요.</div>
       </div>
+    </div>
+
+    <div class="panel" id="actPanel">
+      <div class="act-head">
+        <h3 style="margin:0">오늘 내가 한 일</h3>
+        <div class="weeknav">
+          <button class="icon" id="actPrev" aria-label="전날">‹</button>
+          <b id="actDate"></b>
+          <button class="icon" id="actNext" aria-label="다음날">›</button>
+        </div>
+      </div>
+      <div id="actBody"></div>
     </div>
 
     <div class="panel">
@@ -422,6 +462,10 @@ svg.spark{width:100%;height:90px;display:block}
       <div class="memb" id="pcMemb"></div>
       <div class="setlist" id="pcSetList"></div>
     </div>
+    <div class="panel" id="pcTodayPanel">
+      <div class="row between"><h3 style="margin:0">오늘 추가된 카드</h3><span class="hint" id="pcTodayDate"></span></div>
+      <div id="pcTodayBody" style="margin-top:10px"></div>
+    </div>
     <div class="panel" style="padding:12px 18px">
       <div class="chips" id="pcFilter"></div>
     </div>
@@ -475,6 +519,7 @@ function normalize(s){
   if(!s || typeof s!=="object") return base;
   const out = Object.assign(base, s);
   out.melon = Object.assign({log:{}}, s.melon||{});
+  out.pcDay = s.pcDay||{}; out.pc = s.pc||{};
   out.bwa = Object.assign({grade:0,log:{}}, s.bwa||{});
   // deleted days are stored as null so the delete survives merging
   const clean = o=>{ const r={}; for(const k in (o||{})) if(o[k]) r[k]=o[k]; return r; };
@@ -640,6 +685,7 @@ function isDone(r, date){
   return !!(state.checks[date] && state.checks[date][r.id]);
 }
 function renderToday(){
+  if(typeof renderActivity==="function" && document.getElementById("actBody")) try{ renderActivity(); }catch(err){}
   const t = todayStr();
   const ul = document.getElementById("todayChecks");
   ul.innerHTML = state.routines.map(r=>{
@@ -996,9 +1042,41 @@ let pcFilter="전체";
 const pcClosed=(()=>{ try{ return JSON.parse(localStorage.getItem("rescene-pc-closed")||"{}"); }catch(e){ return {}; } })();
 function pcCount(id){ return (state.pc&&state.pc[id])||0; }
 function pcStats(items){ const own=items.filter(x=>pcCount(x.id)>0).length; const total=items.reduce((a,x)=>a+pcCount(x.id),0); return {own, n:items.length, total, dup:items.reduce((a,x)=>a+Math.max(0,pcCount(x.id)-1),0), pct:items.length?Math.round(own/items.length*1000)/10:0}; }
+// pcDay[date][id] = {s: count before the first change that day, e: count after the last change}
 function pcSetCount(id,n){
-  state.pc=state.pc||{}; n=Math.max(0,n); state.pc[id]=n;
-  persist({pc:{[id]:n}}); renderCards();
+  state.pc=state.pc||{}; n=Math.max(0,n);
+  const before=pcCount(id); if(n===before) return;
+  const d=todayStr();
+  state.pcDay=state.pcDay||{}; const day=state.pcDay[d]=state.pcDay[d]||{};
+  if(!day[id]) day[id]={s:before,e:n}; else day[id].e=n;
+  let rec=day[id];
+  if(rec.s===rec.e){ delete day[id]; rec=null; }
+  state.pc[id]=n;
+  persist({pc:{[id]:n}, pcDay:{[d]:{[id]:rec}}}); renderCards(); renderToday();
+}
+const PC_BY_ID={}; PC_CATALOG.forEach(c=>c.items.forEach(x=>{ PC_BY_ID[x.id]=Object.assign({set:c.title},x); }));
+function pcDayChanges(d){
+  const day=(state.pcDay&&state.pcDay[d])||{};
+  const list=[]; let nw=0, dup=0, out=0;
+  Object.keys(day).forEach(id=>{
+    const r=day[id], x=PC_BY_ID[id]; if(!r||!x) return;
+    const isNew = r.s===0 && r.e>0 ? 1 : 0;
+    const dupAdd = Math.max(0, Math.max(0,r.e-1) - Math.max(0,r.s-1));
+    const removed = Math.max(0, r.s-r.e);
+    nw+=isNew; dup+=dupAdd; out+=removed;
+    if(isNew||dupAdd||removed) list.push({x, isNew, dupAdd, removed, e:r.e});
+  });
+  list.sort((a,b)=>(b.isNew-a.isNew)||(b.dupAdd-a.dupAdd));
+  return {list, nw, dup, out};
+}
+function pcTodayHTML(d){
+  const c=pcDayChanges(d);
+  if(!c.list.length) return '<p class="act-empty">'+(d===todayStr()?'오늘 추가한 카드가 아직 없어요.':'이 날 추가한 카드가 없어요.')+'</p>';
+  return '<div class="pc-sum"><span class="nw">신규 '+c.nw+'장</span><span class="dp">중복 '+c.dup+'장</span>'+(c.out?'<span>빠진 카드 '+c.out+'장</span>':'')+'<span>합계 '+(c.nw+c.dup)+'장</span></div>'+
+    '<div class="pc-today">'+c.list.map(o=>{
+      const tag = o.isNew ? '<span class="tg">신규</span>' : o.dupAdd ? '<span class="tg dup">중복 +'+o.dupAdd+'</span>' : '<span class="tg out">−'+o.removed+'</span>';
+      return '<div class="pc-mini" style="--mc:'+MCOLOR[o.x.m||""]+'" title="'+esc(o.x.set+' · '+o.x.name)+'"><div class="im">'+tag+(o.x.img?'<img src="'+o.x.img+'" alt="" loading="lazy">':esc(o.x.name))+'</div><span class="n">'+esc(o.x.name)+'</span></div>';
+    }).join("")+'</div>';
 }
 function renderCards(){
   const all=PC_CATALOG.flatMap(c=>c.items);
@@ -1009,17 +1087,20 @@ function renderCards(){
   document.getElementById("pcTotal").textContent=T.total+"장";
   document.getElementById("pcDup").textContent=T.dup+"장";
   document.getElementById("pcMemb").innerHTML=MEMBERS.map(m=>{ const s=pcStats(all.filter(x=>x.m===m)); return '<div style="--mc:'+MCOLOR[m]+'"><b>'+m+'</b><div class="mbar"><i style="width:'+s.pct+'%"></i></div><span class="num">'+s.pct+'%</span> <small class="hint">'+s.own+'/'+s.n+'</small></div>'; }).join("");
+  document.getElementById("pcTodayDate").textContent=short(todayStr());
+  document.getElementById("pcTodayBody").innerHTML=pcTodayHTML(todayStr());
   document.getElementById("pcSetList").innerHTML=PC_CATALOG.map(c=>{ const s=pcStats(c.items); return '<button data-jump="'+c.id+'"><div class="t">'+esc(c.title)+'<span>'+s.pct+'%</span></div><small>'+s.own+' / '+s.n+'종 · '+s.total+'장'+(s.dup?' · 중복 '+s.dup:'')+'</small><div class="sbar"><i style="width:'+s.pct+'%"></i></div></button>'; }).join("");
   document.getElementById("pcFilter").innerHTML=["전체","보유","미보유","중복"].map(f=>'<button data-pcf="'+f+'" aria-pressed="'+(f===pcFilter)+'">'+f+'</button>').join("");
   document.getElementById("pcSets").innerHTML=PC_CATALOG.map(c=>{
     const s=pcStats(c.items);
     const groups=PC_ORDER.map(m=>[m,c.items.filter(x=>x.m===m)]).filter(g=>g[1].length);
+    const TODAY_UP={}; pcDayChanges(todayStr()).list.forEach(o=>{ if(o.isNew||o.dupAdd) TODAY_UP[o.x.id]=1; });
     const card=(x,wide)=>{
       const n=pcCount(x.id); const own=n>0;
       return '<div class="pcc'+(own?' own':'')+'" style="--mc:'+MCOLOR[x.m||""]+'">'+
         '<button class="ph"'+(wide&&x.r?' style="aspect-ratio:'+x.r+'"':'')+' data-pct="'+x.id+'" aria-pressed="'+own+'" aria-label="'+esc(x.name)+(own?' 보유 해제':' 보유 체크')+'">'+
           (x.img?'<img src="'+x.img+'" alt="" loading="lazy">':'<span class="noimg">'+esc(x.name)+'</span>')+
-          '<span class="ck" aria-hidden="true">'+(own?'✓':'')+'</span>'+(n>1?'<span class="dup">+'+(n-1)+'</span>':'')+
+          '<span class="ck" aria-hidden="true">'+(own?'✓':'')+'</span>'+(n>1?'<span class="dup">+'+(n-1)+'</span>':'')+(TODAY_UP[x.id]?'<span class="today">오늘</span>':'')+
         '</button>'+
         '<div class="nm" title="'+esc(x.name)+'">'+esc(x.name)+'</div>'+
         '<div class="cnt"><button data-pcd="'+x.id+'" data-d="-1" aria-label="장수 줄이기">−</button><b>'+n+'장</b><button data-pcd="'+x.id+'" data-d="1" aria-label="장수 늘리기">+</button></div>'+
@@ -1060,6 +1141,66 @@ document.getElementById("v-cards").addEventListener("click", e=>{
   if(b.dataset.pcd){ pcSetCount(b.dataset.pcd, pcCount(b.dataset.pcd)+Number(b.dataset.d)); return; }
 });
 
+
+/* ---------- today activity ---------- */
+let actDay=null;
+function statBox(label, cur, prev, kind, unit){
+  const v = cur==null ? '—' : (unit==='°' ? cur+'°' : fmt(cur)+(unit||''));
+  return '<div><small>'+label+'</small><b>'+v+'</b>'+(cur!=null?deltaHTML(cur, prev, kind):'')+'</div>';
+}
+function renderActivity(){
+  const d=actDay||todayStr();
+  document.getElementById("actDate").textContent = d===todayStr() ? short(d)+' · 오늘' : short(d);
+  document.getElementById("actNext").disabled = d>=todayStr();
+  const ml=state.melon.log, bl=state.bwa.log;
+  let h='';
+  // melon
+  h+='<div class="act-sec"><h4>멜론 99도<a href="#melon">기록하기</a></h4>';
+  const e=ml[d];
+  if(!e) h+='<p class="act-empty">이 날 멜론 기록이 없어요.</p>';
+  else{
+    h+='<div class="act-stats">'+
+      statBox('친밀도 온도', e.temp, prevVal(ml,d,x=>x.temp), 'more', '°')+
+      statBox('음악감상', e.plays, prevVal(ml,d,x=>x.plays), 'more', '회')+
+      statBox('좋아요', e.likes, prevVal(ml,d,x=>x.likes), 'more', '회')+
+      statBox('가장 가까웠던 날', e.closest, prevVal(ml,d,x=>x.closest), 'less', '')+
+    '</div>';
+    const pt=prevVal(ml,d,x=>x.top&&x.top.length?x.top:null);
+    if(e.top&&e.top.length) h+='<div style="margin-top:12px;max-width:460px"><ol class="top3">'+e.top.map(([n,c])=>{ let dd=''; if(pt&&c!=null){ const f=pt.v.find(x=>x[0]===n); if(f&&f[1]!=null) dd=deltaHTML(c,{v:f[1]},'more'); } return '<li><span class="sg">'+esc(n)+'</span><span class="ct">'+(c==null?'—':fmt(c)+'회')+dd+'</span></li>'; }).join('')+'</ol></div>';
+    const mems=MEMBERS.filter(m=>memberOf(e,m));
+    if(mems.length){
+      h+='<div class="tbl-wrap"><table class="act-mem"><thead><tr><th>멤버</th><th>온도</th><th>음악감상</th><th>좋아요</th><th>가까웠던 날</th></tr></thead><tbody>'+
+        mems.map(m=>{ const r=memberOf(e,m);
+          const c=(k,kind,u)=>'<td class="num">'+(r[k]==null?'—':(u==='°'?r[k]+'°':fmt(r[k])))+(r[k]!=null?deltaHTML(r[k],prevVal(ml,d,mget(m,k)),kind):'')+'</td>';
+          return '<tr><td style="--mc:'+MCOLOR[m]+'"><span class="dotm"></span>'+m+'</td>'+c('temp','more','°')+c('plays','more')+c('likes','more')+c('closest','less')+'</tr>';
+        }).join('')+'</tbody></table></div>';
+    }
+  }
+  h+='</div>';
+  // bwa
+  h+='<div class="act-sec"><h4>이봐협 고대리마인<a href="#bwa">기록하기</a></h4>';
+  const b=bl[d];
+  if(!b) h+='<p class="act-empty">이 날 이봐협 기록이 없어요.</p>';
+  else{
+    const mk=b.hofMonth||monthKey(d);
+    h+='<div class="act-stats">'+
+      statBox('인정된 본 영상', b.videos, prevVal(bl,d,x=>x.videos), 'more', '개')+
+      statBox('전체 순위', b.rank, prevVal(bl,d,x=>x.rank), 'less', '위')+
+      statBox('경기 지부 순위', b.branch, prevVal(bl,d,x=>x.branch), 'less', '위')+
+      statBox('명예의 전당 '+Number(mk.slice(5))+'월', b.hof, prevVal(bl,d,(x,k)=>((x.hofMonth||monthKey(k))===mk)?x.hof:null), 'less', '위')+
+    '</div>';
+    if(b.rank!=null){
+      const pr=prevVal(bl,d,x=>x.rank); const g=gradeFor(b.rank), pg=pr?gradeFor(pr.v):g;
+      h+='<span class="act-note">'+(g>pg?'등급 상승! '+GRADES[pg].name+' → '+GRADES[g].name:g<pg?'등급 하락 '+GRADES[pg].name+' → '+GRADES[g].name:'등급 '+GRADES[g].name+' 유지')+'</span>';
+    }
+  }
+  h+='</div>';
+  // cards
+  h+='<div class="act-sec"><h4>포토카드<a href="#cards">도감 열기</a></h4>'+pcTodayHTML(d)+'</div>';
+  document.getElementById("actBody").innerHTML=h;
+}
+document.getElementById("actPrev").addEventListener("click",()=>{ actDay=addDays(actDay||todayStr(),-1); renderActivity(); });
+document.getElementById("actNext").addEventListener("click",()=>{ const n=addDays(actDay||todayStr(),1); if(n<=todayStr()){ actDay=n; renderActivity(); } });
 /* ---------- hero image ---------- */
 let assetsApi=null;
 const POS=["center 15%","center 30%","center 50%","center 70%"];
